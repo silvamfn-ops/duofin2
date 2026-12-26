@@ -19,7 +19,7 @@ import { evaluateStatementDuplicates } from './duplicate-detector.js';
 import { generateCyclePdfReport } from './pdf-report.js';
 import { drawSavingsChart, drawAnalyticsChart } from './charts.js';
 
-let state = createInitialState();
+let state = loadLocalState();
 let selectedCycleKey = null;
 let movementCycleKey = null;
 let encargosCycleKey = null;
@@ -61,14 +61,37 @@ const sync = new DuoFinSync(
   },
   (status, msg) => {
     const el = $('cloudStatus');
+    const hasSyncError = status === 'offline' || status === 'error' || (sync.lastOutboxErrors && sync.lastOutboxErrors.length > 0);
     if (el) {
-      el.textContent = msg;
-      el.className = 'alert' + (status === 'synced' ? ' good' : status === 'offline' ? ' red' : '');
+      if (status === 'syncing' && !hasSyncError) {
+        el.textContent = 'Ligação ativa ao Supabase · Sincronização automática em tempo real';
+        el.className = 'alert good';
+      } else {
+        el.textContent = msg;
+        el.className = 'alert' + (status === 'synced' && !hasSyncError ? ' good' : hasSyncError ? ' red' : '');
+      }
     }
+
     const badge = $('syncHeaderBadge');
     if (badge) {
-      badge.textContent = status === 'synced' ? '● Em tempo real' : status === 'syncing' ? '↻ Sincronizar' : '○ Local';
+      if (hasSyncError) {
+        badge.textContent = '⚠️ Falha na sync · Repetir';
+        badge.className = 'version-badge is-sync-error';
+        badge.title = msg || 'Falha na sincronização. Clica para tentar novamente.';
+        badge.onclick = () => sync.flushOutbox();
+      } else if (status === 'synced' || status === 'syncing') {
+        badge.textContent = 'Sincronizado';
+        badge.className = 'version-badge is-synced-passive';
+        badge.title = 'Sincronização em tempo real ativa';
+        badge.onclick = null;
+      } else {
+        badge.textContent = '○ Modo Local';
+        badge.className = 'version-badge is-local-passive';
+        badge.title = 'Modo local sem sessão cloud';
+        badge.onclick = null;
+      }
     }
+
     updateHouseholdPanels();
     initStorageProtectionAndBackupReminder();
   }
@@ -256,8 +279,11 @@ function updateHouseholdPanels() {
   if ($('householdPanel')) $('householdPanel').hidden = !sync.user;
   const outboxLen = getOutbox().length;
   if ($('householdInfo')) {
+    const hasErrors = sync.lastOutboxErrors && sync.lastOutboxErrors.length > 0;
     $('householdInfo').textContent = sync.householdId
-      ? `Orçamento ligado (${sync.householdId.slice(0, 8)}…) · ${outboxLen} alteração(ões) na fila`
+      ? (hasErrors
+          ? `Orçamento ligado (${sync.householdId.slice(0, 8)}…) · ⚠️ ${outboxLen} item(ns) retido(s)`
+          : `Orçamento ligado (${sync.householdId.slice(0, 8)}…) · Ligação ativa ao Supabase`)
       : 'Cria um orçamento do casal ou insere o código de convite recebido.';
   }
   if ($('clearOutboxBtn')) {
@@ -1473,8 +1499,7 @@ async function initStorageProtectionAndBackupReminder() {
   }
 }
 
-document.addEventListener('DOMContentLoaded', async () => {
-  state = await loadLocalState();
+document.addEventListener('DOMContentLoaded', () => {
   applyThemeAndDensity(() => drawSavingsChart(state));
   if (window.matchMedia) {
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
@@ -3552,8 +3577,10 @@ Existem ${affectedTx.length} movimento(s), ${affectedRec.length} encargo(s) e ${
     if (sync.householdId) {
       const badge = $('syncHeaderBadge');
       if (badge) {
-        badge.textContent = '○ Offline';
-        badge.className = 'sync-badge offline';
+        badge.textContent = '⚠️ Offline · Repetir';
+        badge.className = 'version-badge is-sync-error';
+        badge.title = 'Sem ligação à internet. Clica para tentar novamente.';
+        badge.onclick = () => sync.flushOutbox();
       }
     }
   });
@@ -3699,7 +3726,7 @@ Existem ${affectedTx.length} movimento(s), ${affectedRec.length} encargo(s) e ${
   updateInstallAppUi();
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js?v=2.9.2').then(reg => reg.update()).catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=2.9.1').then(reg => reg.update()).catch(() => {});
   }
 
   render();

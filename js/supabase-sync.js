@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { getOutbox, clearOutboxItems, clearAllOutbox as clearDbOutbox, saveLocalState, enqueueOutbox } from './db.js';
+import { getOutbox, clearOutboxItems, saveLocalState, enqueueOutbox } from './db.js';
 import { APP_VERSION } from './config.js';
 
 const CFG_KEY = 'duofin2-sb-config-v1';
@@ -340,7 +340,15 @@ export class DuoFinSync {
 
   clearAllOutbox() {
     const queue = getOutbox();
-    clearDbOutbox();
+    if (queue.length) {
+      const keys = queue.map(item => {
+        const pk = item.table === 'household_meta' || item.table === 'households'
+          ? (this.householdId || item.record?.household_id || item.record?.id || '')
+          : (item.record?.id ?? '');
+        return `${item.table}:${pk}:${item.queuedAt}`;
+      });
+      clearOutboxItems(keys);
+    }
     try {
       for (let i = localStorage.length - 1; i >= 0; i--) {
         const k = localStorage.key(i);

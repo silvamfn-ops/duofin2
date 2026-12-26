@@ -1,4 +1,4 @@
-const CACHE_NAME = 'duofin2-core-v2.9.2';
+const CACHE_NAME = 'duofin2-core-v2.9.3';
 const STATIC_ASSETS = [
   './',
   './index.html',
