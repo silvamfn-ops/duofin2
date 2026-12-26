@@ -19,7 +19,7 @@ import { evaluateStatementDuplicates } from './duplicate-detector.js';
 import { generateCyclePdfReport } from './pdf-report.js';
 import { drawSavingsChart, drawAnalyticsChart } from './charts.js';
 
-let state = loadLocalState();
+let state = createInitialState();
 let selectedCycleKey = null;
 let movementCycleKey = null;
 let encargosCycleKey = null;
@@ -1473,7 +1473,8 @@ async function initStorageProtectionAndBackupReminder() {
   }
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
+  state = await loadLocalState();
   applyThemeAndDensity(() => drawSavingsChart(state));
   if (window.matchMedia) {
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
@@ -3698,7 +3699,7 @@ Existem ${affectedTx.length} movimento(s), ${affectedRec.length} encargo(s) e ${
   updateInstallAppUi();
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js?v=2.9.1').then(reg => reg.update()).catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=2.9.2').then(reg => reg.update()).catch(() => {});
   }
 
   render();
